@@ -4,12 +4,13 @@ const PORT = process.env.PORT || 3000;
 
 async function main() {
   await connectDB();
-  await app.listen(PORT, async () => {
+  app.listen(PORT, () => {
     console.log("Connected to port: ", PORT);
   });
-  await client.on("ready", async () => {
-    console.log("Logged in as", client.user.tag);
-  });
+  await client.login(process.env.token);
 }
 // start
-main();
+main().catch((error) => {
+  console.error("Failed to start:", error);
+  process.exit(1);
+});

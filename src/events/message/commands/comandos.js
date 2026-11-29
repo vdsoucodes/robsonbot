@@ -1,15 +1,10 @@
-const path = require("path");
 const commandsController = require("../../../controllers/commands");
-async function getCommands() {
-  commands = await commandsController.getCommands();
-  return commands;
-}
+
 module.exports = async (msg) => {
-  await getCommands();
-  const commandsList = await commands.map(
-    (ObjCommand) => ` !${ObjCommand.command}`
-  );
-  await msg.channel.send(
-    `Total: ${commandsList.length} comandos. ${commandsList}.`
-  );
+  const commands = await commandsController.listCommands();
+  const names = commands.map((cmd) => `!${cmd.command}`).join(", ");
+  let text = `Total: ${commands.length} comandos. ${names}.`;
+  // Discord messages are limited to 2000 characters.
+  if (text.length > 2000) text = text.slice(0, 1997) + "...";
+  await msg.channel.send(text);
 };
