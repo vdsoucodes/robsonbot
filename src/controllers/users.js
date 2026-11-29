@@ -95,6 +95,12 @@ exports.deleteUser = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: "Invalid id", success: false });
   }
+  if (String(req.params.id) === String(req.userData.userId)) {
+    return res.status(400).json({
+      message: "You can't delete your own account",
+      success: false,
+    });
+  }
   try {
     const deleted = await Users.findByIdAndDelete(req.params.id).select("_id name username");
     if (!deleted) {

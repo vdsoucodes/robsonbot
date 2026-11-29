@@ -43,6 +43,9 @@ In the [Discord Developer Portal](https://discord.com/developers/applications), 
 
 Send the token from `POST /app/users/login` as `Authorization: Bearer <token>`.
 Only logged-in users can create new users (`/app/users/signup`), except for the very first one.
+A user can't delete their own account.
+
+`GET /app/stats` (public) returns `{ online, servers, commands, uptimeHours }` for the web page.
 
 #### Dependencies:
 

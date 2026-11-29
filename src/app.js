@@ -59,4 +59,21 @@ client.once(Events.ClientReady, () => {
 client.on(Events.GuildCreate, updatePresence);
 client.on(Events.GuildDelete, updatePresence);
 
+// Public stats shown on the web page.
+const Commands = require("./models/command");
+app.get("/app/stats", async (req, res) => {
+  try {
+    const online = client.isReady();
+    return res.status(200).json({
+      online,
+      servers: online ? client.guilds.cache.size : 0,
+      commands: await Commands.estimatedDocumentCount(),
+      uptimeHours: Math.floor(process.uptime() / 3600),
+    });
+  } catch (error) {
+    console.log("Error:", error);
+    return res.status(500).json({ success: false });
+  }
+});
+
 module.exports = { app, connectDB, client };
