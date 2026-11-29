@@ -1,23 +1,28 @@
 const fs = require("fs");
 const path = require("path");
-let commandsList = {};
+const dbCommand = require("./dbCommand");
 
-const dir = path.join(__dirname, "/commands/");
-
-const files = fs.readdirSync(dir);
-for (let file of files) {
+// Commands implemented in code: one file per command in ./commands
+const commandsList = {};
+const dir = path.join(__dirname, "commands");
+for (const file of fs.readdirSync(dir)) {
   if (file.endsWith(".js")) {
-    console.log(file);
-    let command = file.split(".")[0];
-    commandsList[command] = require(dir + command);
+    const command = path.basename(file, ".js");
+    commandsList[command] = require(path.join(dir, file));
   }
 }
 
 module.exports = async (msg) => {
-  let command = msg.content.split(" ");
-  if (command[0].startsWith("!")) {
-    command = command[0].substring(1);
-    if (commandsList.hasOwnProperty(command)) return await commandsList[command](msg);
-    else return;
+  if (msg.author.bot || !msg.guild) return;
+  if (!msg.content.startsWith("!")) return;
+
+  const args = msg.content.slice(1).trim().split(/\s+/);
+  const name = args.shift() || "";
+  if (!name) return;
+
+  if (Object.prototype.hasOwnProperty.call(commandsList, name)) {
+    return commandsList[name](msg, args);
   }
+  // Otherwise, look for a command stored in the database.
+  return dbCommand(msg, name, args);
 };

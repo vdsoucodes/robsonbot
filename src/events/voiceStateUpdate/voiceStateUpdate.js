@@ -1,41 +1,12 @@
-const Ytdl = require("ytdl-core");
+const audio = require("../../audio/player");
 
-const servers = {
-  server: {
-    connection: null,
-    dispatcher: null,
-  },
-};
-const volume = process.env.VOLUME / 100;
+// Joke: when someone joins the joke voice channel, the bot joins, plays an audio and leaves.
+module.exports = async (oldState, newState) => {
+  const jokeChannelId = process.env.JOKE_CHANNEL_ID;
+  if (!jokeChannelId || !process.env.JOKE) return;
+  if (newState.member?.user.bot) return; // ignore the bot's own voice updates
+  if (newState.channelId !== jokeChannelId) return;
+  if (oldState.channelId === newState.channelId) return; // mute/deafen etc., not a join
 
-module.exports = async (oldMember, newMember) => {
-  if (newMember.channelID === process.env.JOKE_CHANNEL_ID) {
-    if (newMember.member.voice.channel) {
-      newMember.member.voice.channel.join();
-      servers.server.connection = await newMember.member.voice.channel.join();
-
-      const dispatcher = servers.server.connection.play(
-        Ytdl(process.env.JOKE, {
-          filter: "audioonly",
-          quality: "highestaudio",
-          requestOptions: {
-            headers: {
-              cookie: process.env.COOKIE,
-            },
-          },
-        })
-      );
-
-      dispatcher.setVolume(volume);
-      dispatcher.on("start", () => {
-        console.log("audio's now playing");
-      });
-      dispatcher.on("finish", () => {
-        console.log("audio finished");
-        newMember.member.voice.channel.leave();
-        ready = false;
-      });
-      dispatcher.on("error", console.error);
-    }
-  }
+  await audio.playYoutube(newState.channel, process.env.JOKE, { leaveWhenDone: true });
 };
