@@ -1,25 +1,30 @@
 {
   "name": "robsonbot",
-  "version": "2.0.0",
-  "description": "An API for Robson Bot",
+  "version": "1.0.0",
+  "description": "my cool discord bot",
   "main": "server.js",
   "author": "vdsou",
   "license": "MIT",
   "dependencies": {
-    "axios": "^0.21.1",
-    "bcrypt": "^5.0.1",
-    "cors": "^2.8.5",
-    "dotenv": "^8.2.0",
-    "express": "^4.17.1",
-    "jsonwebtoken": "^8.5.1",
-    "mongoose": "^5.12.2",
-    "morgan": "^1.10.0"
+    "@discordjs/opus": "^0.10.0",
+    "@discordjs/voice": "^0.19.2",
+    "@distube/ytdl-core": "^5.2.1",
+    "axios": "^1.21.1",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "ffmpeg-static": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.11",
+    "morgan": "^1.12.1"
   },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js"
   },
   "devDependencies": {
-    "nodemon": "^2.0.7"
+    "nodemon": "^3.1.14"
   }
 }

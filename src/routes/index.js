@@ -1,16 +1,17 @@
 const express = require("express");
+const router = express.Router();
 const commands = require("./commands")
 const users = require("./users")
 const app = express();
 
-app.get("/api", (req, res) => {
+app.get("/app", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Root! Hello, world! 🤖️",
+    message: "Hello, world! 🤖️",
   });
 });
-app.use("/api/commands/", commands);
-app.use("/api/users/", users);
+app.use("/app/commands/", commands);
+app.use("/app/users/", users);
 
 
 module.exports = app;

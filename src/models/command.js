@@ -14,7 +14,7 @@ const commandSchema = new Schema({
   cmdReturn: String,
   count: Number,
   audioYt: String,
-  createdAt: { type: Date, default: new Date() },
+  createdAt: { type: Date, default: Date.now },
 });
 
 module.exports = model("Command", commandSchema);

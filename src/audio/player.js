@@ -1,0 +1,96 @@
+const {
+  joinVoiceChannel,
+  getVoiceConnection,
+  createAudioPlayer,
+  createAudioResource,
+  AudioPlayerStatus,
+  NoSubscriberBehavior,
+} = require("@discordjs/voice");
+
+const volume = Number(process.env.VOLUME ?? 100) / 100;
+
+// @distube/ytdl-core v5 is ESM-only, so it is loaded once with a dynamic import.
+let ytdlPromise = null;
+function getYtdl() {
+  if (!ytdlPromise) {
+    ytdlPromise = import("@distube/ytdl-core").then(({ Ytdl, parseVideoId }) => ({
+      ytdl: new Ytdl(process.env.COOKIE ? { cookie: process.env.COOKIE } : {}),
+      parseVideoId,
+    }));
+  }
+  return ytdlPromise;
+}
+
+async function isValidYoutubeUrl(url) {
+  const { parseVideoId } = await getYtdl();
+  return Boolean(url && parseVideoId(url));
+}
+
+// One audio player per guild.
+const players = new Map();
+function getPlayer(guildId) {
+  let player = players.get(guildId);
+  if (!player) {
+    player = createAudioPlayer({
+      behaviors: { noSubscriber: NoSubscriberBehavior.Pause },
+    });
+    player.on("error", (error) => console.error("Audio player error:", error.message));
+    players.set(guildId, player);
+  }
+  return player;
+}
+
+function join(voiceChannel) {
+  const connection = joinVoiceChannel({
+    channelId: voiceChannel.id,
+    guildId: voiceChannel.guild.id,
+    adapterCreator: voiceChannel.guild.voiceAdapterCreator,
+  });
+  connection.subscribe(getPlayer(voiceChannel.guild.id));
+  return connection;
+}
+
+function leave(guildId) {
+  const connection = getVoiceConnection(guildId);
+  if (!connection) return false;
+  connection.destroy();
+  const player = players.get(guildId);
+  if (player) player.stop(true);
+  players.delete(guildId);
+  return true;
+}
+
+/**
+ * Joins `voiceChannel` (if needed) and plays the audio of a YouTube video.
+ * Resolves when playback finishes. With `leaveWhenDone`, leaves the channel afterwards.
+ */
+async function playYoutube(voiceChannel, url, { leaveWhenDone = false } = {}) {
+  const { ytdl } = await getYtdl();
+  const guildId = voiceChannel.guild.id;
+  const connection = getVoiceConnection(guildId);
+  if (!connection || connection.joinConfig.channelId !== voiceChannel.id) {
+    join(voiceChannel);
+  }
+
+  const stream = ytdl.download(url, { quality: "highestaudio", filter: { hasAudio: true } });
+  const resource = createAudioResource(stream, { inlineVolume: true });
+  resource.volume.setVolume(volume);
+
+  const player = getPlayer(guildId);
+  player.play(resource);
+  console.log("audio's now playing");
+
+  return new Promise((resolve) => {
+    const done = () => {
+      player.off(AudioPlayerStatus.Idle, done);
+      player.off("error", done);
+      console.log("audio finished");
+      if (leaveWhenDone) leave(guildId);
+      resolve();
+    };
+    player.on(AudioPlayerStatus.Idle, done);
+    player.on("error", done);
+  });
+}
+
+module.exports = { join, leave, playYoutube, isValidYoutubeUrl };

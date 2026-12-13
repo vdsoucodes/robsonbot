@@ -1,135 +1,98 @@
 const mongoose = require("mongoose");
 const Commands = require("../models/command");
 
-exports.getOneCommand = async (command) => {
-  const update = await Commands.findOne({ command });
-  return update;
+const EDITABLE_FIELDS = ["command", "image", "cmdReturn", "count", "audioYt"];
+const PUBLIC_FIELDS = "command cmdReturn image count audioYt";
+
+const pickEditable = (body = {}) => {
+  const fields = {};
+  for (const key of EDITABLE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(body, key)) fields[key] = body[key];
+  }
+  return fields;
 };
-exports.getCommandById = async (req, res) => {
+
+const invalidId = (res) =>
+  res.status(400).json({ message: "Invalid id", success: false });
+
+// ---------- Used by the bot ----------
+exports.getOneCommand = (command) => Commands.findOne({ command: String(command) });
+
+exports.listCommands = () => Commands.find().select(PUBLIC_FIELDS);
+
+exports.incrementCount = (command) =>
+  Commands.findOneAndUpdate({ command }, { $inc: { count: 1 } }, { new: true });
+
+// ---------- API handlers ----------
+exports.getCommands = async (req, res) => {
   try {
-    const id = req.params.id.toString();
-    const command = await Commands.findOne({ _id: id });
+    const commands = await exports.listCommands();
+    return res.status(200).json({ Total: commands.length, commands });
+  } catch (error) {
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to list commands" });
+  }
+};
+
+exports.getCommandById = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return invalidId(res);
+  try {
+    const command = await Commands.findById(req.params.id).select(PUBLIC_FIELDS);
+    if (!command) return res.status(404).json({ message: "Not found", success: false });
     return res.status(200).json(command);
   } catch (error) {
     console.log("Error: ", error);
-    return res.status(500).json({
-      success: false,
-      error,
-    });
+    return res.status(500).json({ success: false, message: "Failed to get command" });
   }
 };
-exports.getCommands = async (req, res) => {
-  try {
-    const commands = await Commands.find().select(
-      "command cmdReturn image count audioYt"
-    );
-    if (req || res) {
-      return res.status(200).json({
-        Total: commands.length,
-        commands,
-      });
-    }
-    return commands;
-  } catch (error) {
-    console.log("Error: ", error);
-    return res.status(500).json({
-      success: false,
-      error,
-    });
-  }
-};
+
 exports.addCommand = async (req, res) => {
   try {
-    const { command, image, cmdReturn, count, audioYt, userId } = req.body;
-    const insertCommand = await new Commands({
-      _id: mongoose.Types.ObjectId(),
-      user: userId,
-      command,
-      image,
-      cmdReturn,
-      count,
-      audioYt,
-    });
-    const saveCommand = await insertCommand.save();
-    return res.status(201).json({
-      saveCommand
-    });
+    const fields = pickEditable(req.body);
+    if (!fields.command) {
+      return res.status(400).json({ message: "command is required", success: false });
+    }
+    const saveCommand = await new Commands({
+      _id: new mongoose.Types.ObjectId(),
+      user: req.userData.userId, // the logged-in user, from the JWT
+      ...fields,
+    }).save();
+    return res.status(201).json({ saveCommand });
   } catch (error) {
     console.log("Error: ", error);
-    return res.status(500).json({
-      message: "fail",
-      success: false,
-      error,
-    });
+    return res.status(500).json({ message: "fail", success: false });
   }
 };
+
 exports.updateCommand = async (req, res) => {
-  const id = req.params.id.toString();
+  if (!mongoose.isValidObjectId(req.params.id)) return invalidId(res);
   try {
-    const getById = await Commands.find({ _id: id });
-    if (getById.length === 0 || !getById) {
-      return res.status(404).json({
-        message: "Not found",
-        success: false,
-      });
-    } else {
-      const updates = {};
-      for (const key in req.body) {
-        if (req.body.hasOwnProperty(key)) {
-          updates[key] = req.body[key];
-        }
-      }
-      try {
-        const update = await Commands.updateOne({ _id: id }, { $set: updates });
-        return res.status(200).json({
-          message: "update",
-          success: true,
-          updates,
-        });
-      } catch (error) {
-        console.log("Error", err);
-        return res.status(500).json({
-          message: "update",
-          success: false,
-          error: err,
-        });
-      }
+    const updates = pickEditable(req.body);
+    const updated = await Commands.findByIdAndUpdate(
+      req.params.id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ message: "Not found", success: false });
     }
+    return res.status(200).json({ message: "update", success: true, updates });
   } catch (error) {
-    console.log("Error: commands not found!", error);
-    return res.status(500).json({
-      error,
-    });
+    console.log("Error: ", error);
+    return res.status(500).json({ message: "update", success: false });
   }
 };
+
 exports.deleteCommand = async (req, res) => {
-  const id = req.params.id.toString();
+  if (!mongoose.isValidObjectId(req.params.id)) return invalidId(res);
   try {
-    const deleteCommand = await Commands.findOneAndDelete({ _id: id });
+    const deleteCommand = await Commands.findByIdAndDelete(req.params.id);
     if (!deleteCommand) {
-      return res.status(404).json({
-        message: "Not found",
-        success: false,
-        deleted: deleteCommand,
-      });
+      return res.status(404).json({ message: "Not found", success: false, deleted: null });
     }
-    return res.status(200).json({
-      message: "delete",
-      success: true,
-      deleted: deleteCommand,
-    });
+    return res.status(200).json({ message: "delete", success: true, deleted: deleteCommand });
   } catch (error) {
-    return res.status(500).json({
-      message: "delete",
-      success: false,
-      error,
-    });
+    console.log("Error: ", error);
+    return res.status(500).json({ message: "delete", success: false });
   }
-};
-exports.updateCount = async (command, newCount) => {
-  const updateCount = await Commands.findOneAndUpdate(
-    { command },
-    { count: newCount }
-  );
-  return updateCount;
 };
