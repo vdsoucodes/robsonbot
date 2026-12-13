@@ -75,6 +75,12 @@ function findLocalAudio(name) {
   return null;
 }
 
+/** Stops what is playing in the guild, staying in the voice channel. */
+function stop(guildId) {
+  const player = players.get(guildId);
+  if (player) player.stop(true);
+}
+
 /**
  * Joins `voiceChannel` (if needed) and plays the audio of a YouTube video.
  * Resolves when playback finishes. With `leaveWhenDone`, leaves the channel afterwards.
@@ -117,4 +123,29 @@ function play(voiceChannel, input, { leaveWhenDone = false } = {}) {
   });
 }
 
-module.exports = { join, leave, playYoutube, playFile, findLocalAudio, isValidYoutubeUrl };
+/**
+ * Plays the audio of a command stored in the database: the file in audios/ named
+ * after the command if there is one, otherwise its YouTube link.
+ * Throws an error with code "INVALID_URL" when neither is usable.
+ */
+async function playCommand(voiceChannel, command, options) {
+  const localFile = findLocalAudio(command.command);
+  if (localFile) return playFile(voiceChannel, localFile, options);
+  if (!(await isValidYoutubeUrl(command.audioYt))) {
+    const error = new Error(`not a valid URL: ${command.audioYt}`);
+    error.code = "INVALID_URL";
+    throw error;
+  }
+  return playYoutube(voiceChannel, command.audioYt, options);
+}
+
+module.exports = {
+  join,
+  leave,
+  stop,
+  playYoutube,
+  playFile,
+  playCommand,
+  findLocalAudio,
+  isValidYoutubeUrl,
+};
