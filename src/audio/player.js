@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const {
   joinVoiceChannel,
   getVoiceConnection,
@@ -60,20 +62,42 @@ function leave(guildId) {
   return true;
 }
 
+// Local audio files, named after the command: audios/<command>.<ext> (e.g. audios/rock.opus).
+const AUDIO_DIR = path.join(__dirname, "..", "..", "audios");
+const AUDIO_EXTENSIONS = [".opus", ".ogg", ".mp3", ".m4a", ".webm", ".wav"];
+
+function findLocalAudio(name) {
+  if (!name || /[\\/]/.test(name) || name.startsWith(".")) return null;
+  for (const ext of AUDIO_EXTENSIONS) {
+    const file = path.join(AUDIO_DIR, name + ext);
+    if (fs.existsSync(file)) return file;
+  }
+  return null;
+}
+
 /**
  * Joins `voiceChannel` (if needed) and plays the audio of a YouTube video.
  * Resolves when playback finishes. With `leaveWhenDone`, leaves the channel afterwards.
  */
-async function playYoutube(voiceChannel, url, { leaveWhenDone = false } = {}) {
+async function playYoutube(voiceChannel, url, options) {
   const { ytdl } = await getYtdl();
+  const stream = ytdl.download(url, { quality: "highestaudio", filter: { hasAudio: true } });
+  return play(voiceChannel, stream, options);
+}
+
+/** Same as playYoutube, for a local audio file (see findLocalAudio). */
+function playFile(voiceChannel, file, options) {
+  return play(voiceChannel, file, options);
+}
+
+function play(voiceChannel, input, { leaveWhenDone = false } = {}) {
   const guildId = voiceChannel.guild.id;
   const connection = getVoiceConnection(guildId);
   if (!connection || connection.joinConfig.channelId !== voiceChannel.id) {
     join(voiceChannel);
   }
 
-  const stream = ytdl.download(url, { quality: "highestaudio", filter: { hasAudio: true } });
-  const resource = createAudioResource(stream, { inlineVolume: true });
+  const resource = createAudioResource(input, { inlineVolume: true });
   resource.volume.setVolume(volume);
 
   const player = getPlayer(guildId);
@@ -93,4 +117,4 @@ async function playYoutube(voiceChannel, url, { leaveWhenDone = false } = {}) {
   });
 }
 
-module.exports = { join, leave, playYoutube, isValidYoutubeUrl };
+module.exports = { join, leave, playYoutube, playFile, findLocalAudio, isValidYoutubeUrl };

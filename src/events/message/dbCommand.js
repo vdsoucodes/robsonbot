@@ -14,12 +14,15 @@ module.exports = async (msg, name, args) => {
   if (result.audioYt) {
     const voiceChannel = msg.member.voice.channel;
     if (!voiceChannel) return msg.channel.send(NOT_IN_VOICE);
-    if (!(await audio.isValidYoutubeUrl(result.audioYt))) {
+    // A file in audios/ named after the command wins over the YouTube link.
+    const localFile = audio.findLocalAudio(result.command);
+    if (!localFile && !(await audio.isValidYoutubeUrl(result.audioYt))) {
       console.log("not a valid URL:", result.audioYt);
       return msg.channel.send("URL do áudio inválida :(");
     }
     try {
-      await audio.playYoutube(voiceChannel, result.audioYt);
+      if (localFile) await audio.playFile(voiceChannel, localFile);
+      else await audio.playYoutube(voiceChannel, result.audioYt);
     } catch (error) {
       console.error("Failed to play audio:", error);
       msg.channel.send("Não consegui tocar esse áudio :(");
