@@ -1,0 +1,26 @@
+# systemd service for Robson (bot + API). Works the same on an Oracle Cloud VM and on a home server.
+# Install: copy to /etc/systemd/system/, then `systemctl enable --now robson`. Assumes the repo is at /opt/robsonbot, owned by the "robson" user,
+# and Node.js 22 installed system-wide (/usr/bin/node).
+[Unit]
+Description=Robson Discord bot and API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=robson
+WorkingDirectory=/opt/robsonbot
+ExecStart=/usr/bin/node server.js
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=10
+
+# Hardening: the bot only needs to read its own folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/robsonbot
+
+[Install]
+WantedBy=multi-user.target

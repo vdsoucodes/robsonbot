@@ -8,5 +8,5 @@ module.exports = async (oldState, newState) => {
   if (newState.channelId !== jokeChannelId) return;
   if (oldState.channelId === newState.channelId) return; // mute/deafen etc., not a join
 
-  await audio.playYoutube(newState.channel, process.env.JOKE, { leaveWhenDone: true });
+  await audio.playJoke(newState.channel, { leaveWhenDone: true });
 };

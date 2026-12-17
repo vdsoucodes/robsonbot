@@ -139,6 +139,16 @@ async function playCommand(voiceChannel, command, options) {
   return playYoutube(voiceChannel, command.audioYt, options);
 }
 
+// File name (in audios/) for the voice-channel joke audio (JOKE in .env).
+const JOKE_AUDIO = "_joke";
+
+/** Plays the voice-channel joke: audios/_joke.<ext> if there is one, otherwise the JOKE URL. */
+function playJoke(voiceChannel, options) {
+  const localFile = findLocalAudio(JOKE_AUDIO);
+  if (localFile) return playFile(voiceChannel, localFile, options);
+  return playYoutube(voiceChannel, process.env.JOKE, options);
+}
+
 module.exports = {
   join,
   leave,
@@ -146,6 +156,9 @@ module.exports = {
   playYoutube,
   playFile,
   playCommand,
+  playJoke,
   findLocalAudio,
+  AUDIO_DIR,
+  JOKE_AUDIO,
   isValidYoutubeUrl,
 };
