@@ -25,20 +25,6 @@ npm start
 In the [Discord Developer Portal](https://discord.com/developers/applications), enable the
 **Message Content** and **Server Members** privileged intents for the bot.
 
-#### Environment variables (`.env`)
-
-| Variable | Description |
-|---|---|
-| `token` | Discord bot token |
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MongoDB Atlas credentials (or set `MONGODB_URI` with the full URI) |
-| `JWT_KEY` | Secret used to sign the API tokens |
-| `PORT` | API port (default 3000) |
-| `VOLUME` | Audio volume, 0–100 (default 100) |
-| `COOKIE` | Optional YouTube cookie, for age-restricted videos |
-| `WELCOME_CHANNEL_ID` | Channel for the welcome message |
-| `USER_JOKE`, `USER_JOKE_MESSAGE` | User id and message for the "typing" joke |
-| `JOKE_CHANNEL_ID`, `JOKE` | Voice channel id and YouTube URL for the voice-channel joke |
-
 #### API authentication
 
 Send the token from `POST /app/users/login` as `Authorization: Bearer <token>`.
