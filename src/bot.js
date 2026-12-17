@@ -1,22 +1,6 @@
-const express = require("express");
-const cors = require("cors");
-const logger = require("morgan");
 const { Client, GatewayIntentBits, Partials, Events, ActivityType } = require("discord.js");
-const connectDB = require("./data/db");
-const index = require("./routes/index");
+const BotStatus = require("./models/botStatus");
 
-// ---------- API ----------
-const app = express();
-app.use(cors());
-app.use(logger("dev"));
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
-app.use(index);
-app.get("/", (req, res) => {
-  res.send("Hi 🤖 bip bop...");
-});
-
-// ---------- Discord bot ----------
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -49,33 +33,39 @@ client.on(Events.VoiceStateUpdate, safe(voiceStateUpdate));
 client.on(Events.TypingStart, safe(typingStart));
 client.on(Events.InteractionCreate, safe(interactionCreate));
 
+// ---------- Status, read by the API's /app/stats ----------
+const STATUS_INTERVAL_MS = 60 * 1000;
+const startedAt = new Date();
+
+const saveStatus = (online) =>
+  BotStatus.updateOne(
+    { _id: "bot" },
+    { online, servers: online ? client.guilds.cache.size : 0, startedAt, updatedAt: new Date() },
+    { upsert: true }
+  ).catch((error) => console.error("Failed to save the bot status:", error.message));
+
 const updatePresence = () => {
   client.user.setActivity(`Currently in ${client.guilds.cache.size} servers`, {
     type: ActivityType.Custom,
   });
+  saveStatus(true);
 };
 client.once(Events.ClientReady, () => {
   console.log("Logged in as", client.user.tag);
   updatePresence();
+  setInterval(() => saveStatus(client.isReady()), STATUS_INTERVAL_MS).unref();
 });
 client.on(Events.GuildCreate, updatePresence);
 client.on(Events.GuildDelete, updatePresence);
 
-// Public stats shown on the web page.
-const Commands = require("./models/command");
-app.get("/app/stats", async (req, res) => {
-  try {
-    const online = client.isReady();
-    return res.status(200).json({
-      online,
-      servers: online ? client.guilds.cache.size : 0,
-      commands: await Commands.estimatedDocumentCount(),
-      uptimeHours: Math.floor(process.uptime() / 3600),
-    });
-  } catch (error) {
-    console.log("Error:", error);
-    return res.status(500).json({ success: false });
-  }
-});
+async function startBot() {
+  await client.login(process.env.token);
+}
 
-module.exports = { app, connectDB, client };
+/** Marks the bot offline and disconnects from Discord. */
+async function stopBot() {
+  await saveStatus(false);
+  await client.destroy();
+}
+
+module.exports = { client, startBot, stopBot };

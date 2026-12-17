@@ -1,16 +1,20 @@
+// Bot and API in one process (handy for development, or a server without Docker).
+// In Docker they run as two separate services: bot.js and api.js (see compose.yaml).
 require("dotenv").config();
-const { app, connectDB, client } = require("./src/app");
+const mongoose = require("mongoose");
+const connectDB = require("./src/data/db");
+const { app } = require("./src/api");
+const { startBot, stopBot } = require("./src/bot");
+const { onShutdown, run } = require("./src/lifecycle");
 const PORT = process.env.PORT || 3000;
 
-async function main() {
+run(async () => {
   await connectDB();
-  app.listen(PORT, () => {
-    console.log("Connected to port: ", PORT);
+  const server = app.listen(PORT, () => console.log("API listening on port", PORT));
+  await startBot();
+  onShutdown(async () => {
+    await stopBot();
+    await new Promise((resolve) => server.close(resolve));
+    await mongoose.disconnect();
   });
-  await client.login(process.env.token);
-}
-// start
-main().catch((error) => {
-  console.error("Failed to start:", error);
-  process.exit(1);
 });

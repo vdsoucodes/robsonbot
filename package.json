@@ -22,6 +22,8 @@
   },
   "scripts": {
     "start": "node server.js",
+    "start:bot": "node bot.js",
+    "start:api": "node api.js",
     "dev": "nodemon server.js"
   },
   "devDependencies": {
