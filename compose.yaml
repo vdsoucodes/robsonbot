@@ -1,0 +1,60 @@
+# Robson as two services: the Discord bot and the API.
+# Values come from the .env file next to this one; each service only gets the ones it needs.
+#   docker compose up -d --build       start (or update) everything
+#   docker compose logs -f bot         follow the bot's logs
+name: robson
+
+x-robson: &robson
+  build: .
+  restart: unless-stopped
+  init: true # forwards docker stop's SIGTERM so the bot can say goodbye
+
+x-database: &database
+  MONGODB_URI: ${MONGODB_URI:-}
+  DB_USER: ${DB_USER:-}
+  DB_PASSWORD: ${DB_PASSWORD:-}
+  DB_NAME: ${DB_NAME:-}
+
+services:
+  bot:
+    <<: *robson
+    command: ["node", "bot.js"]
+    environment:
+      <<: *database
+      token: ${token:?token is missing from .env}
+      VOLUME: ${VOLUME:-}
+      COOKIE: ${COOKIE:-}
+      WELCOME_CHANNEL_ID: ${WELCOME_CHANNEL_ID:-}
+      USER_JOKE: ${USER_JOKE:-}
+      USER_JOKE_MESSAGE: ${USER_JOKE_MESSAGE:-}
+      JOKE_CHANNEL_ID: ${JOKE_CHANNEL_ID:-}
+      JOKE: ${JOKE:-}
+    volumes:
+      - ./audios:/app/audios:ro
+
+  api:
+    <<: *robson
+    command: ["node", "api.js"]
+    environment:
+      <<: *database
+      JWT_KEY: ${JWT_KEY:?JWT_KEY is missing from .env}
+      PORT: "3000"
+    ports:
+      # Only reachable from this machine; the tunnel (or a reverse proxy) exposes it.
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/app').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional HTTPS address for the API through Cloudflare Tunnel: `docker compose --profile tunnel up -d`.
+  # Create the tunnel in the Cloudflare dashboard, route it to http://api:3000, put its token in .env.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [api]
+    profiles: ["tunnel"]

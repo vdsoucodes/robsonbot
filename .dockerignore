@@ -1,0 +1,10 @@
+.git
+node_modules
+.env
+audios
+DEPLOY.md
+scripts
+deploy
+*.md
+Dockerfile
+compose.yaml
