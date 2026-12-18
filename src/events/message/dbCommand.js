@@ -14,13 +14,13 @@ module.exports = async (msg, name, args) => {
   if (result.audioYt) {
     const voiceChannel = msg.member.voice.channel;
     if (!voiceChannel) return msg.channel.send(NOT_IN_VOICE);
-    if (!(await audio.isValidYoutubeUrl(result.audioYt))) {
-      console.log("not a valid URL:", result.audioYt);
-      return msg.channel.send("URL do áudio inválida :(");
-    }
     try {
-      await audio.playYoutube(voiceChannel, result.audioYt);
+      await audio.playCommand(voiceChannel, result);
     } catch (error) {
+      if (error.code === "INVALID_URL") {
+        console.log(error.message);
+        return msg.channel.send("URL do áudio inválida :(");
+      }
       console.error("Failed to play audio:", error);
       msg.channel.send("Não consegui tocar esse áudio :(");
     }

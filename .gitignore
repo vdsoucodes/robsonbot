@@ -2,3 +2,5 @@ node_modules
 yarn.lock
 .env
 test.js
+# Audio files are kept out of git
+audios/

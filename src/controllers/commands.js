@@ -20,6 +20,9 @@ exports.getOneCommand = (command) => Commands.findOne({ command: String(command)
 
 exports.listCommands = () => Commands.find().select(PUBLIC_FIELDS);
 
+exports.listAudioCommands = () =>
+  Commands.find({ audioYt: { $nin: [null, ""] } }).select("command audioYt").sort({ command: 1 });
+
 exports.incrementCount = (command) =>
   Commands.findOneAndUpdate({ command }, { $inc: { count: 1 } }, { new: true });
 

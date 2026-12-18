@@ -33,6 +33,7 @@ const messageCreate = require("./events/message/message");
 const guildMemberAdd = require("./events/guildMemberAdd/guildMemberAdd");
 const voiceStateUpdate = require("./events/voiceStateUpdate/voiceStateUpdate");
 const typingStart = require("./events/typingStart/typingStart");
+const interactionCreate = require("./events/interactionCreate/interactionCreate");
 
 const safe = (handler) => async (...args) => {
   try {
@@ -46,6 +47,7 @@ client.on(Events.MessageCreate, safe(messageCreate));
 client.on(Events.GuildMemberAdd, safe(guildMemberAdd));
 client.on(Events.VoiceStateUpdate, safe(voiceStateUpdate));
 client.on(Events.TypingStart, safe(typingStart));
+client.on(Events.InteractionCreate, safe(interactionCreate));
 
 const updatePresence = () => {
   client.user.setActivity(`Currently in ${client.guilds.cache.size} servers`, {
