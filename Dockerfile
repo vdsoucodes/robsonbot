@@ -1,6 +1,6 @@
 # One image for both services: compose.yaml runs it as `node bot.js` and as `node api.js`.
 
-# Build stage: native modules (@discordjs/opus, bcrypt) may need a compiler.
+# Build stage: the native module bcrypt may need a compiler.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 RUN apt-get update \

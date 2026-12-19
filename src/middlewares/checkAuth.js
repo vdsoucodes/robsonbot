@@ -7,7 +7,7 @@ module.exports = (req, res, next) => {
     const header = req.headers.authorization || req.headers.authentication || "";
     const [scheme, token] = header.split(" ");
     if (scheme !== "Bearer" || !token) throw new Error("Missing bearer token");
-    req.userData = jwt.verify(token, process.env.JWT_KEY);
+    req.userData = jwt.verify(token, process.env.JWT_KEY, { algorithms: ["HS256"] });
     next();
   } catch (error) {
     console.log("Auth error:", error.message);

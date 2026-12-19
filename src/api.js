@@ -1,15 +1,33 @@
 const express = require("express");
 const cors = require("cors");
 const logger = require("morgan");
+const { rateLimit } = require("express-rate-limit");
 const index = require("./routes/index");
 const Commands = require("./models/command");
 const BotStatus = require("./models/botStatus");
 
 const app = express();
+app.disable("x-powered-by");
+// Behind a reverse proxy (Caddy, Cloudflare Tunnel) on the same machine or Docker network:
+// trust it for the client's IP, which the rate limit below relies on.
+app.set("trust proxy", "loopback, uniquelocal");
 app.use(cors());
 app.use(logger("dev"));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.json({ limit: "20kb" }));
+
+// Slows down password guessing: 10 failed logins per IP every 15 minutes.
+app.use(
+  "/app/users/login",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { message: "Too many login attempts, try again later", success: false },
+  })
+);
 app.use(index);
 app.get("/", (req, res) => {
   res.send("Hi 🤖 bip bop...");
