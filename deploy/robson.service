@@ -15,12 +15,13 @@ Environment=NODE_ENV=production
 Restart=always
 RestartSec=10
 
-# Hardening: the bot only needs to read its own folder.
+# Hardening: the bot only reads its own folder, except audios/, where the API saves uploads.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=/opt/robsonbot
+ReadWritePaths=/opt/robsonbot/audios
 
 [Install]
 WantedBy=multi-user.target

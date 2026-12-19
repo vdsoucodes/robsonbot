@@ -39,6 +39,8 @@ services:
       <<: *database
       JWT_KEY: ${JWT_KEY:?JWT_KEY is missing from .env}
       PORT: "3000"
+    volumes:
+      - ./audios:/app/audios # writable: audios uploaded on the web page are saved here
     ports:
       # Only reachable from this machine; the tunnel (or a reverse proxy) exposes it.
       - "127.0.0.1:${API_PORT:-3000}:3000"

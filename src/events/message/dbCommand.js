@@ -11,7 +11,7 @@ module.exports = async (msg, name, args) => {
   if (!result) return;
 
   // Audio command
-  if (result.audioYt) {
+  if (audio.hasAudio(result)) {
     const voiceChannel = msg.member.voice.channel;
     if (!voiceChannel) return msg.channel.send(NOT_IN_VOICE);
     try {
