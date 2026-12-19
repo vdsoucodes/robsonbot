@@ -1,5 +1,3 @@
-const fs = require("fs");
-const path = require("path");
 const {
   joinVoiceChannel,
   getVoiceConnection,
@@ -8,6 +6,7 @@ const {
   AudioPlayerStatus,
   NoSubscriberBehavior,
 } = require("@discordjs/voice");
+const { findLocalAudio, hasLocalAudio, AUDIO_DIR, JOKE_AUDIO } = require("./files");
 
 const volume = Number(process.env.VOLUME ?? 100) / 100;
 
@@ -62,19 +61,6 @@ function leave(guildId) {
   return true;
 }
 
-// Local audio files, named after the command: audios/<command>.<ext> (e.g. audios/rock.opus).
-const AUDIO_DIR = path.join(__dirname, "..", "..", "audios");
-const AUDIO_EXTENSIONS = [".opus", ".ogg", ".mp3", ".m4a", ".webm", ".wav"];
-
-function findLocalAudio(name) {
-  if (!name || /[\\/]/.test(name) || name.startsWith(".")) return null;
-  for (const ext of AUDIO_EXTENSIONS) {
-    const file = path.join(AUDIO_DIR, name + ext);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
-}
-
 /** Stops what is playing in the guild, staying in the voice channel. */
 function stop(guildId) {
   const player = players.get(guildId);
@@ -123,6 +109,9 @@ function play(voiceChannel, input, { leaveWhenDone = false } = {}) {
   });
 }
 
+/** Whether a command stored in the database has an audio: a file in audios/ or a YouTube link. */
+const hasAudio = (command) => Boolean(command && (command.audioYt || hasLocalAudio(command.command)));
+
 /**
  * Plays the audio of a command stored in the database: the file in audios/ named
  * after the command if there is one, otherwise its YouTube link.
@@ -139,9 +128,6 @@ async function playCommand(voiceChannel, command, options) {
   return playYoutube(voiceChannel, command.audioYt, options);
 }
 
-// File name (in audios/) for the voice-channel joke audio (JOKE in .env).
-const JOKE_AUDIO = "_joke";
-
 /** Plays the voice-channel joke: audios/_joke.<ext> if there is one, otherwise the JOKE URL. */
 function playJoke(voiceChannel, options) {
   const localFile = findLocalAudio(JOKE_AUDIO);
@@ -157,6 +143,7 @@ module.exports = {
   playFile,
   playCommand,
   playJoke,
+  hasAudio,
   findLocalAudio,
   AUDIO_DIR,
   JOKE_AUDIO,

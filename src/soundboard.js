@@ -112,7 +112,7 @@ async function handleButton(interaction) {
   }
 
   const command = await commandsController.getOneCommand(id.slice(PLAY_PREFIX.length));
-  if (!command || !command.audioYt) {
+  if (!audio.hasAudio(command)) {
     await replyPrivately(interaction, "Esse áudio não existe mais. Peça para alguém rodar `!painel` de novo.");
     return true;
   }
