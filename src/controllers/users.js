@@ -4,6 +4,8 @@ const jwt = require("jsonwebtoken");
 const Users = require("../models/user");
 const checkAuth = require("../middlewares/checkAuth");
 
+const MIN_PASSWORD_LENGTH = 8;
+
 const readCredentials = (body = {}) => ({
   username: typeof body.username === "string" ? body.username.trim() : "",
   name: typeof body.name === "string" ? body.name.trim() : "",
@@ -30,6 +32,12 @@ exports.addUser = async (req, res) => {
   if (!username || !name || !password) {
     return res.status(400).json({
       message: "username, name and password are required",
+      success: false,
+    });
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({
+      message: `password must have at least ${MIN_PASSWORD_LENGTH} characters`,
       success: false,
     });
   }
