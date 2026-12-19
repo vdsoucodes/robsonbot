@@ -24,7 +24,7 @@ exports.listAudioCommands = () =>
   Commands.find({ audioYt: { $nin: [null, ""] } }).select("command audioYt").sort({ command: 1 });
 
 exports.incrementCount = (command) =>
-  Commands.findOneAndUpdate({ command }, { $inc: { count: 1 } }, { new: true });
+  Commands.findOneAndUpdate({ command }, { $inc: { count: 1 } }, { returnDocument: "after" });
 
 // ---------- API handlers ----------
 exports.getCommands = async (req, res) => {
@@ -74,7 +74,7 @@ exports.updateCommand = async (req, res) => {
     const updated = await Commands.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!updated) {
       return res.status(404).json({ message: "Not found", success: false });
