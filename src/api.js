@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const logger = require("morgan");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const index = require("./routes/index");
 const Commands = require("./models/command");
 const BotStatus = require("./models/botStatus");
