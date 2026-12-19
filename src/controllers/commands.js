@@ -1,5 +1,13 @@
 const mongoose = require("mongoose");
 const Commands = require("../models/command");
+const fs = require("fs");
+const {
+  findLocalAudio,
+  hasLocalAudio,
+  removeAudio,
+  renameAudio,
+  saveUploadedAudio,
+} = require("../audio/files");
 
 const PUBLIC_FIELDS = "command cmdReturn image count audioYt";
 
@@ -46,6 +54,11 @@ const readCommandFields = (body = {}) => {
   return { fields };
 };
 
+// hasAudio: whether the command has an audio file in audios/ (uploaded or downloaded).
+const withAudioFlag = (command) => ({ ...command, hasAudio: hasLocalAudio(command.command) });
+
+const notFound = (res) => res.status(404).json({ message: "Not found", success: false });
+
 const badRequest = (res, message) => res.status(400).json({ message, success: false });
 
 const nameTaken = (res) =>
@@ -59,8 +72,11 @@ exports.getOneCommand = (command) => Commands.findOne({ command: String(command)
 
 exports.listCommands = () => Commands.find().select(PUBLIC_FIELDS);
 
-exports.listAudioCommands = () =>
-  Commands.find({ audioYt: { $nin: [null, ""] } }).select("command audioYt").sort({ command: 1 });
+/** Commands with an audio: a YouTube link or a file in audios/ (uploaded through the API). */
+exports.listAudioCommands = async () => {
+  const commands = await Commands.find().select("command audioYt").sort({ command: 1 });
+  return commands.filter((cmd) => cmd.audioYt || hasLocalAudio(cmd.command));
+};
 
 exports.incrementCount = (command) =>
   Commands.findOneAndUpdate({ command }, { $inc: { count: 1 } }, { returnDocument: "after" });
@@ -68,7 +84,7 @@ exports.incrementCount = (command) =>
 // ---------- API handlers ----------
 exports.getCommands = async (req, res) => {
   try {
-    const commands = await exports.listCommands();
+    const commands = (await exports.listCommands().lean()).map(withAudioFlag);
     return res.status(200).json({ Total: commands.length, commands });
   } catch (error) {
     console.log("Error: ", error);
@@ -79,9 +95,9 @@ exports.getCommands = async (req, res) => {
 exports.getCommandById = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return invalidId(res);
   try {
-    const command = await Commands.findById(req.params.id).select(PUBLIC_FIELDS);
+    const command = await Commands.findById(req.params.id).select(PUBLIC_FIELDS).lean();
     if (!command) return res.status(404).json({ message: "Not found", success: false });
-    return res.status(200).json(command);
+    return res.status(200).json(withAudioFlag(command));
   } catch (error) {
     console.log("Error: ", error);
     return res.status(500).json({ success: false, message: "Failed to get command" });
@@ -117,13 +133,15 @@ exports.updateCommand = async (req, res) => {
     ) {
       return nameTaken(res);
     }
-    const updated = await Commands.findByIdAndUpdate(
+    // The document before the update, to rename its audio file if the name changes.
+    const previous = await Commands.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { returnDocument: "after", runValidators: true }
+      { returnDocument: "before", runValidators: true }
     );
-    if (!updated) {
-      return res.status(404).json({ message: "Not found", success: false });
+    if (!previous) return notFound(res);
+    if (updates.command && updates.command !== previous.command) {
+      await renameAudio(previous.command, updates.command);
     }
     return res.status(200).json({ message: "update", success: true, updates });
   } catch (error) {
@@ -139,9 +157,70 @@ exports.deleteCommand = async (req, res) => {
     if (!deleteCommand) {
       return res.status(404).json({ message: "Not found", success: false, deleted: null });
     }
+    await removeAudio(deleteCommand.command);
     return res.status(200).json({ message: "delete", success: true, deleted: deleteCommand });
   } catch (error) {
     console.log("Error: ", error);
     return res.status(500).json({ message: "delete", success: false });
+  }
+};
+
+// ---------- Audio files ----------
+const findCommandForAudio = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    invalidId(res);
+    return null;
+  }
+  const command = await Commands.findById(req.params.id).select("command").lean();
+  if (!command) notFound(res);
+  return command;
+};
+
+/** Streams the command's audio file, so the web page can play it. */
+exports.getAudio = async (req, res) => {
+  try {
+    const command = await findCommandForAudio(req, res);
+    if (!command) return;
+    const file = findLocalAudio(command.command);
+    if (!file) return notFound(res);
+    const type = file.endsWith(".opus") ? "audio/ogg" : undefined;
+    return res.sendFile(file, { headers: type ? { "Content-Type": type } : {}, maxAge: 0 });
+  } catch (error) {
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to get audio" });
+  }
+};
+
+/** Receives an audio file (multipart field "audio"), converts it to Opus and stores it. */
+exports.uploadAudio = async (req, res) => {
+  const upload = req.file;
+  try {
+    if (!upload) return badRequest(res, 'Send the audio file in the "audio" field');
+    const command = await findCommandForAudio(req, res);
+    if (!command) return;
+    await saveUploadedAudio(command.command, upload.path);
+    return res.status(200).json({ message: "Audio saved", success: true, hasAudio: true });
+  } catch (error) {
+    if (error.code === "NOT_AUDIO") {
+      console.log("Rejected upload:", error.message);
+      return badRequest(res, "This file has no audio that could be read");
+    }
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to save audio" });
+  } finally {
+    if (upload) fs.promises.rm(upload.path, { force: true }).catch(() => {});
+  }
+};
+
+/** Deletes the command's audio file (its YouTube link, if any, stays). */
+exports.deleteAudio = async (req, res) => {
+  try {
+    const command = await findCommandForAudio(req, res);
+    if (!command) return;
+    if (!(await removeAudio(command.command))) return notFound(res);
+    return res.status(200).json({ message: "Audio deleted", success: true, hasAudio: false });
+  } catch (error) {
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to delete audio" });
   }
 };
