@@ -70,11 +70,14 @@ const invalidId = (res) =>
 // ---------- Used by the bot ----------
 exports.getOneCommand = (command) => Commands.findOne({ command: String(command) });
 
-exports.listCommands = () => Commands.find().select(PUBLIC_FIELDS);
+// A to Z, with accents and case sorted the Portuguese way (é next to e, not after z).
+const BY_NAME = { locale: "pt", strength: 1 };
+
+exports.listCommands = () => Commands.find().select(PUBLIC_FIELDS).collation(BY_NAME).sort({ command: 1 });
 
 /** Commands with an audio: a YouTube link or a file in audios/ (uploaded through the API). */
 exports.listAudioCommands = async () => {
-  const commands = await Commands.find().select("command audioYt").sort({ command: 1 });
+  const commands = await Commands.find().select("command audioYt").collation(BY_NAME).sort({ command: 1 });
   return commands.filter((cmd) => cmd.audioYt || hasLocalAudio(cmd.command));
 };
 
