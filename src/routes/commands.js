@@ -3,7 +3,8 @@ const os = require("os");
 const multer = require("multer");
 const router = express.Router();
 const commandsController = require("../controllers/commands");
-const checkAuth = require("../middlewares/checkAuth");
+// Logged-in users (admins and guests) create and edit; only admins delete.
+const { checkAuth, requireAdmin } = require("../middlewares/checkAuth");
 
 // Uploaded audio goes to a temporary file first; it is converted and moved to audios/.
 const MAX_UPLOAD_MB = 10;
@@ -27,11 +28,11 @@ router.get("/get", commandsController.getCommands);
 router.get("/getcommand/:id", commandsController.getCommandById);
 router.post("/insert", checkAuth, commandsController.addCommand);
 router.patch("/update/:id", checkAuth, commandsController.updateCommand);
-router.delete("/delete/:id", checkAuth, commandsController.deleteCommand);
+router.delete("/delete/:id", checkAuth, requireAdmin, commandsController.deleteCommand);
 
 router.get("/:id/audio", commandsController.getAudio);
 router.put("/:id/audio", checkAuth, receiveAudio, commandsController.uploadAudio);
-router.delete("/:id/audio", checkAuth, commandsController.deleteAudio);
+router.delete("/:id/audio", checkAuth, requireAdmin, commandsController.deleteAudio);
 router.get("/:id/audio/source", commandsController.getAudioSource);
 router.put("/:id/audio/settings", checkAuth, commandsController.updateAudioSettings);
 
