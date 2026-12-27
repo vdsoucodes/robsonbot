@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const Users = require("../models/user");
-const checkAuth = require("../middlewares/checkAuth");
+const { checkAuth, requireAdmin, ROLES } = require("../middlewares/checkAuth");
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -13,14 +13,18 @@ const readCredentials = (body = {}) => ({
 });
 
 /**
- * Sign-up is closed to the public: only a logged-in user can create new users.
- * The only exception is the very first user, so the system can be bootstrapped.
+ * Sign-up is closed to the public: only admins can create new users.
+ * The only exception is the very first user (who becomes an admin), so the system
+ * can be bootstrapped.
  */
-exports.requireAuthUnlessFirstUser = async (req, res, next) => {
+exports.requireAdminUnlessFirstUser = async (req, res, next) => {
   try {
     const total = await Users.estimatedDocumentCount();
-    if (total === 0) return next();
-    return checkAuth(req, res, next);
+    if (total === 0) {
+      req.firstUser = true;
+      return next();
+    }
+    return checkAuth(req, res, () => requireAdmin(req, res, next));
   } catch (error) {
     console.log("Error", error);
     return res.status(500).json({ success: false });
@@ -41,6 +45,10 @@ exports.addUser = async (req, res) => {
       success: false,
     });
   }
+  const role = req.firstUser ? "admin" : req.body.role ?? "guest";
+  if (!ROLES.includes(role)) {
+    return res.status(400).json({ message: `role must be one of: ${ROLES.join(", ")}`, success: false });
+  }
   try {
     if (await Users.exists({ username })) {
       return res.status(409).json({ message: "Conflict", success: false });
@@ -51,10 +59,11 @@ exports.addUser = async (req, res) => {
       username,
       name,
       password: hash,
+      role,
     }).save();
     return res.status(201).json({
       message: "User created successfully",
-      saveUser: { _id: user._id, username: user.username, name: user.name },
+      saveUser: { _id: user._id, username: user.username, name: user.name, role: user.role },
     });
   } catch (error) {
     console.log("Error: ", error);
@@ -64,11 +73,51 @@ exports.addUser = async (req, res) => {
 
 exports.getUsers = async (req, res) => {
   try {
-    const users = await Users.find().select("_id name username createdAt");
-    return res.status(200).json({ Total: users.length, users });
+    const users = await Users.find().select("_id name username role createdAt").lean();
+    const withRole = users.map((u) => ({ ...u, role: u.role || "guest" }));
+    return res.status(200).json({ Total: users.length, users: withRole });
   } catch (error) {
     console.log("Error:", error);
     return res.status(500).json({ success: false });
+  }
+};
+
+/** The logged-in user, so the web page knows what to show. */
+exports.getMe = async (req, res) => {
+  try {
+    const user = await Users.findById(req.userData.userId).select("_id name username role").lean();
+    if (!user) return res.status(404).json({ message: "Not found", success: false });
+    return res.status(200).json({ ...user, role: user.role || "guest" });
+  } catch (error) {
+    console.log("Error:", error);
+    return res.status(500).json({ success: false });
+  }
+};
+
+/** Changes a user's role: { role: "admin" | "guest" }. Admins can't change their own. */
+exports.setRole = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid id", success: false });
+  }
+  const { role } = req.body || {};
+  if (!ROLES.includes(role)) {
+    return res.status(400).json({ message: `role must be one of: ${ROLES.join(", ")}`, success: false });
+  }
+  // So there is always at least one admin: the one making the change.
+  if (String(req.params.id) === String(req.userData.userId)) {
+    return res.status(400).json({ message: "You can't change your own role", success: false });
+  }
+  try {
+    const user = await Users.findByIdAndUpdate(
+      req.params.id,
+      { $set: { role } },
+      { returnDocument: "after", runValidators: true }
+    ).select("_id name username role");
+    if (!user) return res.status(404).json({ message: "Not found", success: false });
+    return res.status(200).json({ message: "Role changed", success: true, user });
+  } catch (error) {
+    console.log("Error", error);
+    return res.status(500).json({ message: "set role", success: false });
   }
 };
 
@@ -84,7 +133,8 @@ exports.userLogin = async (req, res) => {
       return authFailed();
     }
     const token = jwt.sign(
-      { userId: user._id, username: user.username },
+      // role is only a hint for the web page: the API reads it from the database.
+      { userId: user._id, username: user.username, role: user.role || "guest" },
       process.env.JWT_KEY,
       { expiresIn: "1h" }
     );

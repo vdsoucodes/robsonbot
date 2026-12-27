@@ -1,11 +1,13 @@
 const express = require("express");
 const router = express.Router();
 const usersController = require("../controllers/users");
-const checkAuth = require("../middlewares/checkAuth");
+const { checkAuth, requireAdmin } = require("../middlewares/checkAuth");
 
-router.get("/get", checkAuth, usersController.getUsers);
-router.post("/signup", usersController.requireAuthUnlessFirstUser, usersController.addUser);
+router.get("/me", checkAuth, usersController.getMe);
+router.get("/get", checkAuth, requireAdmin, usersController.getUsers);
+router.post("/signup", usersController.requireAdminUnlessFirstUser, usersController.addUser);
 router.post("/login", usersController.userLogin);
-router.delete("/delete/:id", checkAuth, usersController.deleteUser);
+router.patch("/:id/role", checkAuth, requireAdmin, usersController.setRole);
+router.delete("/delete/:id", checkAuth, requireAdmin, usersController.deleteUser);
 
 module.exports = router;
