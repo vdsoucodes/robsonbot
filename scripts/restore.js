@@ -65,8 +65,9 @@ function restoreAudios(work) {
   const files = fs.existsSync(from) ? fs.readdirSync(from) : [];
   fs.mkdirSync(AUDIO_DIR, { recursive: true });
   const backedUp = new Set(files);
-  for (const f of files) fs.copyFileSync(path.join(from, f), path.join(AUDIO_DIR, f));
-  console.log(`  ${files.length} audio files copied`);
+  // Copies subfolders too (audios/sources holds the originals of edited audios).
+  if (files.length) fs.cpSync(from, AUDIO_DIR, { recursive: true });
+  console.log(`  ${files.filter((f) => f.includes(".")).length} audio files copied`);
   // Files added after the backup are kept, not deleted; list them so nothing is lost silently.
   const extra = fs.readdirSync(AUDIO_DIR).filter((f) => !f.startsWith(".") && !backedUp.has(f));
   if (extra.length) console.log(`  Kept ${extra.length} newer file(s) that are not in the backup: ${extra.join(", ")}`);

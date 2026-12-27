@@ -48,8 +48,10 @@ async function createBackup(dir = DEFAULT_DIR, label = "") {
       counts[name] = docs.length;
     }
 
-    const audios = fs.existsSync(path.join(ROOT, "audios"))
-      ? fs.readdirSync(path.join(ROOT, "audios")).filter((f) => !f.startsWith("."))
+    // Audio files to play (the originals in audios/sources are backed up too, not counted).
+    const audioDir = path.join(ROOT, "audios");
+    const audios = fs.existsSync(audioDir)
+      ? fs.readdirSync(audioDir).filter((f) => !f.startsWith(".") && fs.statSync(path.join(audioDir, f)).isFile())
       : [];
     const manifest = {
       createdAt: new Date().toISOString(),
@@ -64,7 +66,7 @@ async function createBackup(dir = DEFAULT_DIR, label = "") {
     const file = path.join(dir, `${PREFIX}${stamp()}${label ? `-${label}` : ""}.tar.gz`);
     const tarArgs = ["-czf", file, "-C", work, "manifest.json", "db"];
     // Files starting with a dot are half-written uploads.
-    if (audios.length) tarArgs.push("--exclude", ".*", "-C", ROOT, "audios");
+    if (fs.existsSync(audioDir)) tarArgs.push("--exclude", ".*", "-C", ROOT, "audios");
     execFileSync("tar", tarArgs);
     fs.chmodSync(file, 0o600);
     return { file, manifest };

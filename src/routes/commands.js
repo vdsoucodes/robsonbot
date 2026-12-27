@@ -32,5 +32,7 @@ router.delete("/delete/:id", checkAuth, commandsController.deleteCommand);
 router.get("/:id/audio", commandsController.getAudio);
 router.put("/:id/audio", checkAuth, receiveAudio, commandsController.uploadAudio);
 router.delete("/:id/audio", checkAuth, commandsController.deleteAudio);
+router.get("/:id/audio/source", commandsController.getAudioSource);
+router.put("/:id/audio/settings", checkAuth, commandsController.updateAudioSettings);
 
 module.exports = router;

@@ -2,14 +2,18 @@ const mongoose = require("mongoose");
 const Commands = require("../models/command");
 const fs = require("fs");
 const {
+  DEFAULT_SETTINGS,
+  applySettings,
   findLocalAudio,
+  findSource,
   hasLocalAudio,
+  readSettings,
   removeAudio,
   renameAudio,
   saveUploadedAudio,
 } = require("../audio/files");
 
-const PUBLIC_FIELDS = "command cmdReturn image count audioYt";
+const PUBLIC_FIELDS = "command cmdReturn image count audioYt audioSettings";
 
 // Optional text fields and their maximum length (cmdReturn: Discord's message limit).
 const TEXT_FIELDS = { image: 500, cmdReturn: 2000, audioYt: 500 };
@@ -179,6 +183,11 @@ const findCommandForAudio = async (req, res) => {
   return command;
 };
 
+const sendAudioFile = (res, file) => {
+  const type = /\.(opus|ogg)$/.test(file) ? "audio/ogg" : undefined;
+  return res.sendFile(file, { headers: type ? { "Content-Type": type } : {}, maxAge: 0 });
+};
+
 /** Streams the command's audio file, so the web page can play it. */
 exports.getAudio = async (req, res) => {
   try {
@@ -186,11 +195,44 @@ exports.getAudio = async (req, res) => {
     if (!command) return;
     const file = findLocalAudio(command.command);
     if (!file) return notFound(res);
-    const type = file.endsWith(".opus") ? "audio/ogg" : undefined;
-    return res.sendFile(file, { headers: type ? { "Content-Type": type } : {}, maxAge: 0 });
+    return sendAudioFile(res, file);
   } catch (error) {
     console.log("Error: ", error);
     return res.status(500).json({ success: false, message: "Failed to get audio" });
+  }
+};
+
+/** Streams the original the audio is cut from, so the web page can pick start and end. */
+exports.getAudioSource = async (req, res) => {
+  try {
+    const command = await findCommandForAudio(req, res);
+    if (!command) return;
+    const file = findSource(command.command);
+    if (!file) return notFound(res);
+    return sendAudioFile(res, file);
+  } catch (error) {
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to get audio" });
+  }
+};
+
+/** Cuts the audio again with new settings: { start, end, gain, normalize }. */
+exports.updateAudioSettings = async (req, res) => {
+  try {
+    const { settings, error } = readSettings(req.body);
+    if (error) return badRequest(res, error);
+    const command = await findCommandForAudio(req, res);
+    if (!command) return;
+    if (!(await applySettings(command.command, settings))) return notFound(res);
+    await Commands.updateOne({ _id: command._id }, { $set: { audioSettings: settings } });
+    return res.status(200).json({ message: "Audio updated", success: true, audioSettings: settings });
+  } catch (error) {
+    if (error.code === "NOT_AUDIO") {
+      console.log("Audio edit failed:", error.message);
+      return badRequest(res, "The audio could not be cut with these settings");
+    }
+    console.log("Error: ", error);
+    return res.status(500).json({ success: false, message: "Failed to update audio" });
   }
 };
 
@@ -201,8 +243,11 @@ exports.uploadAudio = async (req, res) => {
     if (!upload) return badRequest(res, 'Send the audio file in the "audio" field');
     const command = await findCommandForAudio(req, res);
     if (!command) return;
-    await saveUploadedAudio(command.command, upload.path);
-    return res.status(200).json({ message: "Audio saved", success: true, hasAudio: true });
+    await saveUploadedAudio(command.command, upload.path, DEFAULT_SETTINGS);
+    await Commands.updateOne({ _id: command._id }, { $set: { audioSettings: DEFAULT_SETTINGS } });
+    return res
+      .status(200)
+      .json({ message: "Audio saved", success: true, hasAudio: true, audioSettings: DEFAULT_SETTINGS });
   } catch (error) {
     if (error.code === "NOT_AUDIO") {
       console.log("Rejected upload:", error.message);
@@ -221,6 +266,7 @@ exports.deleteAudio = async (req, res) => {
     const command = await findCommandForAudio(req, res);
     if (!command) return;
     if (!(await removeAudio(command.command))) return notFound(res);
+    await Commands.updateOne({ _id: command._id }, { $unset: { audioSettings: 1 } });
     return res.status(200).json({ message: "Audio deleted", success: true, hasAudio: false });
   } catch (error) {
     console.log("Error: ", error);

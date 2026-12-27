@@ -14,6 +14,15 @@ const commandSchema = new Schema({
   cmdReturn: String,
   count: Number,
   audioYt: String,
+  // How the audio file the bot plays was cut from its original (see src/audio/files.js).
+  // Missing for audios that were never edited.
+  audioSettings: {
+    _id: false,
+    start: Number,
+    end: Number, // null: the end of the original
+    gain: Number, // dB
+    normalize: Boolean,
+  },
   createdAt: { type: Date, default: Date.now },
 });
 
