@@ -1,4 +1,5 @@
-// Backs up Robson: every database collection plus the audios/ folder, in one archive.
+// Backs up Robson: every database collection, the audios/ folder and the admin scripts in
+// scripts/ (some, like reset-password.js, are kept only on this PC), in one archive.
 //   node scripts/backup.js                 writes ~/robson-backups/robson-<date>.tar.gz
 //   node scripts/backup.js --dir <folder>  writes the archive to another folder
 //   node scripts/backup.js --keep 10       also deletes the oldest backups, keeping 10
@@ -53,11 +54,14 @@ async function createBackup(dir = DEFAULT_DIR, label = "") {
     const audios = fs.existsSync(audioDir)
       ? fs.readdirSync(audioDir).filter((f) => !f.startsWith(".") && fs.statSync(path.join(audioDir, f)).isFile())
       : [];
+    const scriptDir = path.join(ROOT, "scripts");
+    const scripts = fs.existsSync(scriptDir) ? fs.readdirSync(scriptDir).filter((f) => f.endsWith(".js")) : [];
     const manifest = {
       createdAt: new Date().toISOString(),
       database: mongoose.connection.name,
       collections: counts,
       audioFiles: audios.length,
+      scripts,
     };
     fs.writeFileSync(path.join(work, "manifest.json"), JSON.stringify(manifest, null, 2));
 
@@ -67,6 +71,7 @@ async function createBackup(dir = DEFAULT_DIR, label = "") {
     const tarArgs = ["-czf", file, "-C", work, "manifest.json", "db"];
     // Files starting with a dot are half-written uploads.
     if (fs.existsSync(audioDir)) tarArgs.push("--exclude", ".*", "-C", ROOT, "audios");
+    for (const script of scripts) tarArgs.push("-C", ROOT, `scripts/${script}`);
     execFileSync("tar", tarArgs);
     fs.chmodSync(file, 0o600);
     return { file, manifest };
@@ -99,7 +104,7 @@ async function main() {
     .map(([name, n]) => `${name}: ${n}`)
     .join(", ");
   console.log(`Backup written: ${file} (${size} MB)`);
-  console.log(`  ${docs}; ${manifest.audioFiles} audio files`);
+  console.log(`  ${docs}; ${manifest.audioFiles} audio files; ${manifest.scripts.length} scripts`);
   if (keep !== undefined) {
     const removed = pruneBackups(dir, Number(keep));
     if (removed.length) console.log(`  Deleted ${removed.length} old backup(s), keeping the newest ${keep}.`);

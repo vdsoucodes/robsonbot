@@ -2,6 +2,8 @@
 //   node scripts/restore.js <archive>            restores the database and the audio files
 //   node scripts/restore.js <archive> --db       only the database
 //   node scripts/restore.js <archive> --audios   only the audio files
+//   node scripts/restore.js <archive> --scripts  only scripts missing from scripts/ (never
+//                                                replaces one that exists, it may be newer)
 //   node scripts/restore.js <archive> --check    only shows what the archive holds
 // Before changing anything it makes a fresh backup (labelled "before-restore"), so a
 // restore can be undone, and it asks for confirmation. Stop the bot and API first
@@ -73,18 +75,28 @@ function restoreAudios(work) {
   if (extra.length) console.log(`  Kept ${extra.length} newer file(s) that are not in the backup: ${extra.join(", ")}`);
 }
 
+function restoreScripts(work) {
+  const from = path.join(work, "scripts");
+  const files = fs.existsSync(from) ? fs.readdirSync(from) : [];
+  const to = path.join(ROOT, "scripts");
+  const missing = files.filter((f) => !fs.existsSync(path.join(to, f)));
+  for (const f of missing) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  console.log(missing.length ? `  Restored: ${missing.join(", ")}` : "  No script was missing.");
+}
+
 async function main() {
   const archive = process.argv[2];
   if (!archive || archive.startsWith("--")) {
-    throw new Error("Usage: node scripts/restore.js <archive> [--db | --audios | --check]");
+    throw new Error("Usage: node scripts/restore.js <archive> [--db | --audios | --scripts | --check]");
   }
   if (!fs.existsSync(archive)) throw new Error(`No such file: ${archive}`);
   const flags = process.argv.slice(3);
   const check = flags.includes("--check");
   const onlyDb = flags.includes("--db");
   const onlyAudios = flags.includes("--audios");
-  const doDb = !onlyAudios || onlyDb;
-  const doAudios = !onlyDb || onlyAudios;
+  const onlyScripts = flags.includes("--scripts");
+  const doDb = onlyDb || (!onlyAudios && !onlyScripts);
+  const doAudios = onlyAudios || (!onlyDb && !onlyScripts);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "robson-restore-"));
   try {
@@ -92,7 +104,15 @@ async function main() {
     console.log(`Backup from ${manifest.createdAt} (database "${manifest.database}")`);
     for (const [name, n] of Object.entries(manifest.collections)) console.log(`  ${name}: ${n}`);
     console.log(`  audio files: ${manifest.audioFiles}`);
+    if (manifest.scripts) console.log(`  scripts: ${manifest.scripts.join(", ")}`);
     if (check) return;
+
+    // Scripts only add missing files, so they need no confirmation, backup or database.
+    if (onlyScripts && !onlyDb && !onlyAudios) {
+      console.log("Restoring missing scripts:");
+      restoreScripts(work);
+      return;
+    }
 
     if (!process.stdin.isTTY) throw new Error("Run this in a terminal: it asks for confirmation.");
     await connectDB();
