@@ -28,11 +28,13 @@ const readCommandFields = (body = {}) => {
   const fields = {};
 
   if (has("command")) {
-    const name = typeof body.command === "string" ? body.command.trim() : "";
+    // People often type the "!" they use in Discord: "!oi" is saved as "oi", since the bot
+    // already reads the name after the "!" (otherwise it would need "!!oi").
+    const name = typeof body.command === "string" ? body.command.trim().replace(/^!+/, "") : "";
     // The bot reads "!name" up to the first space, and audios/ files are named after it.
     if (!name || name.length > MAX_NAME_LENGTH || /[\s\\/]/.test(name) || name.startsWith(".")) {
       return {
-        error: `command must be 1 to ${MAX_NAME_LENGTH} characters, without spaces, slashes or a leading dot`,
+        error: `command must be 1 to ${MAX_NAME_LENGTH} characters (not counting the "!"), without spaces, slashes or a leading dot`,
       };
     }
     fields.command = name;
