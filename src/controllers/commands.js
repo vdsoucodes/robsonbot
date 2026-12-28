@@ -13,7 +13,7 @@ const {
   saveUploadedAudio,
 } = require("../audio/files");
 
-const PUBLIC_FIELDS = "command cmdReturn image count audioYt audioSettings";
+const PUBLIC_FIELDS = "command cmdReturn image count audioYt audioSettings createdBy createdAt";
 
 // Optional text fields and their maximum length (cmdReturn: Discord's message limit).
 const TEXT_FIELDS = { image: 500, cmdReturn: 2000, audioYt: 500 };
@@ -61,7 +61,12 @@ const readCommandFields = (body = {}) => {
 };
 
 // hasAudio: whether the command has an audio file in audios/ (uploaded or downloaded).
-const withAudioFlag = (command) => ({ ...command, hasAudio: hasLocalAudio(command.command) });
+// createdAt: most old commands have none; their id holds the time they were created.
+const withAudioFlag = (command) => ({
+  ...command,
+  createdAt: command.createdAt || (command._id && command._id.getTimestamp && command._id.getTimestamp()),
+  hasAudio: hasLocalAudio(command.command),
+});
 
 const notFound = (res) => res.status(404).json({ message: "Not found", success: false });
 
@@ -122,6 +127,7 @@ exports.addCommand = async (req, res) => {
     const saveCommand = await new Commands({
       _id: new mongoose.Types.ObjectId(),
       user: req.userData.userId, // the logged-in user, from the JWT
+      createdBy: req.userData.username,
       ...fields,
     }).save();
     return res.status(201).json({ saveCommand });
