@@ -24,6 +24,8 @@ const commandSchema = new Schema({
     normalize: Boolean,
   },
   createdAt: { type: Date, default: Date.now },
+  // Username of who created it, kept even if that user is deleted later.
+  createdBy: String,
 });
 
 module.exports = model("Command", commandSchema);
